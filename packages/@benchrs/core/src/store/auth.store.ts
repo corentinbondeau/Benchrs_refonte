@@ -4,72 +4,104 @@
  */
 
 import { create } from 'zustand';
+import { apiClient } from '@benchrs/data';
 
 export interface AuthUser {
   uid: string;
   email: string;
-  displayName: string;
+  name: string;
+  accountType: 'club' | 'team';
+  role: string;
   photoURL?: string;
 }
 
 interface AuthState {
-  user: AuthUser | null;
+  currentUser: AuthUser | null;
   token: string | null;
+  accountType: 'club' | 'team' | null;
   isLoading: boolean;
-  mode: 'club' | 'team';
+  error: string | null;
 
   // Actions
+  initializeAuth: () => Promise<void>;
   login: (email: string, password: string) => Promise<void>;
   register: (email: string, password: string, accountType: 'club' | 'team', name: string) => Promise<void>;
   logout: () => Promise<void>;
-  getMode: () => 'club' | 'team';
+  clearError: () => void;
 }
 
 export const useAuthStore = create<AuthState>((set, get) => ({
-  user: null,
+  currentUser: null,
   token: null,
+  accountType: null,
   isLoading: false,
-  mode: 'team',
+  error: null,
+
+  initializeAuth: async () => {
+    // Check localStorage for cached token and user
+    const cached = localStorage?.getItem('benchrs_auth');
+    if (cached) {
+      try {
+        const auth = JSON.parse(cached);
+        set({ currentUser: auth.user, token: auth.token, accountType: auth.accountType });
+      } catch (e) {
+        // Ignore parse errors
+      }
+    }
+  },
 
   login: async (email: string, password: string) => {
-    set({ isLoading: true });
+    set({ isLoading: true, error: null });
     try {
-      // Firebase login (to be implemented in Phase 2)
-      // const result = await signInWithEmailAndPassword(auth, email, password);
-      // const token = await result.user.getIdToken();
+      const response = await apiClient.login(email, password);
+      const { uid, name, accountType, role, token } = response.data;
       
-      // TODO: Fetch user profile from API
+      const user: AuthUser = { uid, email, name, accountType, role };
+      set({ currentUser: user, token, accountType, isLoading: false });
       
-      set({
-        // user: result.user,
-        // token,
-        isLoading: false,
-      });
-    } catch (error) {
-      set({ isLoading: false });
+      // Cache in localStorage
+      if (localStorage) {
+        localStorage.setItem('benchrs_auth', JSON.stringify({ user, token, accountType }));
+      }
+    } catch (error: any) {
+      set({ error: error.message || 'Login failed', isLoading: false });
       throw error;
     }
   },
 
   register: async (email: string, password: string, accountType: 'club' | 'team', name: string) => {
-    set({ isLoading: true });
+    set({ isLoading: true, error: null });
     try {
-      // Firebase register + profile creation (to be implemented in Phase 2)
+      const response = await apiClient.register(email, password, accountType, name);
+      const { uid, token } = response.data;
       
-      set({
-        isLoading: false,
-        mode: accountType,
-      });
-    } catch (error) {
-      set({ isLoading: false });
+      const user: AuthUser = { uid, email, name, accountType, role: 'owner' };
+      set({ currentUser: user, token, accountType, isLoading: false });
+      
+      // Cache in localStorage
+      if (localStorage) {
+        localStorage.setItem('benchrs_auth', JSON.stringify({ user, token, accountType }));
+      }
+    } catch (error: any) {
+      set({ error: error.message || 'Registration failed', isLoading: false });
       throw error;
     }
   },
 
   logout: async () => {
-    // Firebase logout (to be implemented in Phase 2)
-    set({ user: null, token: null, mode: 'team', isLoading: false });
+    set({ isLoading: true });
+    try {
+      await apiClient.logout();
+    } catch (error) {
+      // Continue logout even if API fails
+    }
+    set({ currentUser: null, token: null, accountType: null, isLoading: false });
+    
+    // Clear localStorage
+    if (localStorage) {
+      localStorage.removeItem('benchrs_auth');
+    }
   },
 
-  getMode: () => get().mode,
+  clearError: () => set({ error: null }),
 }));

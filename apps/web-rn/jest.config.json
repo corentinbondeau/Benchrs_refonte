@@ -1,0 +1,23 @@
+{
+  "preset": "react-native",
+  "testEnvironment": "node",
+  "setupFilesAfterEnv": ["<rootDir>/jest.setup.js"],
+  "moduleNameMapper": {
+    "^@benchrs/core$": "<rootDir>/../../packages/@benchrs/core/src/index.ts",
+    "^@benchrs/data$": "<rootDir>/../../packages/@benchrs/data/src/index.ts",
+    "^@benchrs/shared$": "<rootDir>/../../packages/@benchrs/shared/src/index.ts"
+  },
+  "collectCoverageFrom": [
+    "src/**/*.{ts,tsx}",
+    "!src/**/*.d.ts",
+    "!src/**/*.stories.tsx"
+  ],
+  "coverageThreshold": {
+    "global": {
+      "branches": 60,
+      "functions": 60,
+      "lines": 60,
+      "statements": 60
+    }
+  }
+}

@@ -10,6 +10,7 @@
     "build": "turbo run build",
     "test": "turbo run test",
     "test:watch": "turbo run test:watch",
+    "test:coverage": "turbo run test:coverage",
     "lint": "turbo run lint",
     "type-check": "turbo run type-check",
     "db:migrate": "cd apps/api && npm run db:migrate",
@@ -17,6 +18,10 @@
     "docker:build": "docker-compose build",
     "docker:up": "docker-compose up -d",
     "docker:down": "docker-compose down",
+    "web:dev": "cd apps/web-rn && npm run dev",
+    "web:build": "cd apps/web-rn && npm run build",
+    "api:dev": "cd apps/api && npm run dev",
+    "api:build": "cd apps/api && npm run build",
     "clean": "turbo run clean && rm -rf node_modules",
     "prepare": "husky install"
   },
