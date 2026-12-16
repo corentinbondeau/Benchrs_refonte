@@ -1,7 +1,14 @@
 import express, { Express, Request, Response, NextFunction } from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
-import { Pool } from 'pg';
+import { Database } from '@benchrs/data/db/database';
+import { authMiddleware, errorHandler, loggerMiddleware } from './middleware';
+
+// Routes
+import authRoutes from './routes/auth';
+import clubsRoutes from './routes/clubs';
+import teamsRoutes from './routes/teams';
+import eventsRoutes from './routes/events';
 
 dotenv.config();
 
@@ -11,19 +18,6 @@ dotenv.config();
 
 const app: Express = express();
 const PORT = process.env.API_PORT || 3000;
-
-// PostgreSQL Pool
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL || 'postgresql://benchrs_user:dev_password_local@localhost:5432/benchrs',
-  max: 20,
-  idleTimeoutMillis: 30000,
-  connectionTimeoutMillis: 2000,
-});
-
-// Test database connection
-pool.on('error', (err) => {
-  console.error('Unexpected error on idle client', err);
-});
 
 // ════════════════════════════════════════════════════════
 // MIDDLEWARE
@@ -36,12 +30,7 @@ app.use(cors({
 
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
-
-// Request logging middleware
-app.use((req: Request, res: Response, next: NextFunction) => {
-  console.log(`[${new Date().toISOString()}] ${req.method.toUpperCase()} ${req.path}`);
-  next();
-});
+app.use(loggerMiddleware);
 
 // ════════════════════════════════════════════════════════
 // ROUTES
@@ -52,7 +41,7 @@ app.get('/health', (req: Request, res: Response) => {
   res.json({
     status: 'ok',
     timestamp: new Date().toISOString(),
-    version: '1.0.0',
+    version: '2.0.0',
     environment: process.env.NODE_ENV || 'development',
   });
 });
@@ -60,6 +49,7 @@ app.get('/health', (req: Request, res: Response) => {
 // Status endpoint with database check
 app.get('/api/status', async (req: Request, res: Response) => {
   try {
+    const pool = await Database.getPool();
     const result = await pool.query('SELECT NOW()');
     res.json({
       status: 'ok',
@@ -75,45 +65,11 @@ app.get('/api/status', async (req: Request, res: Response) => {
   }
 });
 
-// ════════════════════════════════════════════════════════
-// PLACEHOLDER ROUTES (to be implemented in Phase 2+)
-// ════════════════════════════════════════════════════════
-
-// Auth routes
-app.post('/api/auth/register', (req: Request, res: Response) => {
-  res.status(501).json({ error: 'Not implemented yet' });
-});
-
-app.post('/api/auth/login', (req: Request, res: Response) => {
-  res.status(501).json({ error: 'Not implemented yet' });
-});
-
-// Club routes
-app.get('/api/clubs/:clubId', (req: Request, res: Response) => {
-  res.status(501).json({ error: 'Not implemented yet' });
-});
-
-app.post('/api/clubs', (req: Request, res: Response) => {
-  res.status(501).json({ error: 'Not implemented yet' });
-});
-
-// Team routes
-app.get('/api/teams/:teamId', (req: Request, res: Response) => {
-  res.status(501).json({ error: 'Not implemented yet' });
-});
-
-app.post('/api/teams', (req: Request, res: Response) => {
-  res.status(501).json({ error: 'Not implemented yet' });
-});
-
-// Event routes
-app.get('/api/events', (req: Request, res: Response) => {
-  res.status(501).json({ error: 'Not implemented yet' });
-});
-
-app.post('/api/events', (req: Request, res: Response) => {
-  res.status(501).json({ error: 'Not implemented yet' });
-});
+// API Routes
+app.use('/api/auth', authRoutes);
+app.use('/api/clubs', authMiddleware, clubsRoutes);
+app.use('/api/teams', authMiddleware, teamsRoutes);
+app.use('/api/events', authMiddleware, eventsRoutes);
 
 // ════════════════════════════════════════════════════════
 // ERROR HANDLER
@@ -142,7 +98,8 @@ app.use((err: any, req: Request, res: Response, next: NextFunction) => {
 const startServer = async () => {
   try {
     // Test database connection
-    const result = await pool.query('SELECT NOW()');
+    const pool = await Database.getPool();
+    await pool.query('SELECT NOW()');
     console.log('✅ PostgreSQL connected');
 
     // Start listening
@@ -154,7 +111,11 @@ const startServer = async () => {
       console.log(`\n📡 API Endpoints:`);
       console.log(`   - GET  /health`);
       console.log(`   - GET  /api/status`);
-      console.log(`\n📚 Docs: http://localhost:${PORT}/docs (coming soon)`);
+      console.log(`   - POST /api/auth/register`);
+      console.log(`   - POST /api/auth/login`);
+      console.log(`   - GET  /api/clubs/:clubId`);
+      console.log(`   - GET  /api/teams/:teamId`);
+      console.log(`   - GET  /api/events/:eventId`);
     });
   } catch (error) {
     console.error('❌ Failed to start server:', error);
@@ -167,7 +128,7 @@ startServer();
 // Graceful shutdown
 process.on('SIGTERM', () => {
   console.log('SIGTERM received, shutting down gracefully...');
-  pool.end().then(() => {
+  Database.closePool().then(() => {
     console.log('Database pool closed');
     process.exit(0);
   });

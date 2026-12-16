@@ -3,6 +3,7 @@
  */
 import express, { Router, Request, Response } from 'express';
 import { v4 as uuidv4 } from 'uuid';
+import { Database } from '@benchrs/data/db/database';
 
 const router = Router();
 
@@ -10,15 +11,13 @@ const router = Router();
 router.get('/:clubId', async (req: Request, res: Response) => {
   try {
     const { clubId } = req.params;
-    // TODO: Query database
-    const mockClub = {
-      id: clubId,
-      name: 'Sample Club',
-      website: 'https://example.com',
-      email: 'club@example.com',
-      createdAt: new Date(),
-    };
-    res.json(mockClub);
+    const result = await Database.getClub(clubId);
+    
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Club not found' });
+    }
+
+    res.json(result.rows[0]);
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }
@@ -27,12 +26,9 @@ router.get('/:clubId', async (req: Request, res: Response) => {
 // POST /api/clubs
 router.post('/', async (req: Request, res: Response) => {
   try {
-    const { name, website, email, phone } = req.body;
-    const clubId = uuidv4();
-
-    // TODO: Insert into clubs table
-    const newClub = { id: clubId, name, website, email, phone, createdAt: new Date() };
-    res.status(201).json(newClub);
+    const { name, website, email, phone, ownerId } = req.body;
+    const result = await Database.createClub(name, website, email, phone, ownerId);
+    res.status(201).json(result.rows[0]);
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }
@@ -42,8 +38,8 @@ router.post('/', async (req: Request, res: Response) => {
 router.get('/:clubId/teams', async (req: Request, res: Response) => {
   try {
     const { clubId } = req.params;
-    // TODO: Query teams by club_id
-    res.json([]);
+    const result = await Database.getClubTeams(clubId);
+    res.json(result.rows);
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }
@@ -54,11 +50,8 @@ router.post('/:clubId/teams', async (req: Request, res: Response) => {
   try {
     const { clubId } = req.params;
     const { name, colorPrimary, colorSecondary } = req.body;
-    const teamId = uuidv4();
-
-    // TODO: Insert into teams table
-    const newTeam = { id: teamId, clubId, name, colorPrimary, colorSecondary, createdAt: new Date() };
-    res.status(201).json(newTeam);
+    const result = await Database.createTeam(name, clubId, colorPrimary, colorSecondary);
+    res.status(201).json(result.rows[0]);
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }
@@ -68,8 +61,8 @@ router.post('/:clubId/teams', async (req: Request, res: Response) => {
 router.get('/:clubId/members', async (req: Request, res: Response) => {
   try {
     const { clubId } = req.params;
-    // TODO: Query club_members
-    res.json([]);
+    const result = await Database.getClubMembers(clubId);
+    res.json(result.rows);
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }
@@ -80,11 +73,8 @@ router.post('/:clubId/members', async (req: Request, res: Response) => {
   try {
     const { clubId } = req.params;
     const { userId, role } = req.body;
-    const memberId = uuidv4();
-
-    // TODO: Insert into club_members
-    const newMember = { id: memberId, clubId, userId, role, affiliatedAt: new Date() };
-    res.status(201).json(newMember);
+    const result = await Database.addClubMember(clubId, userId, role);
+    res.status(201).json(result.rows[0]);
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }
@@ -94,8 +84,8 @@ router.post('/:clubId/members', async (req: Request, res: Response) => {
 router.get('/:clubId/licences', async (req: Request, res: Response) => {
   try {
     const { clubId } = req.params;
-    // TODO: Query licences
-    res.json([]);
+    const result = await Database.getClubLicenses(clubId);
+    res.json(result.rows);
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }
@@ -106,11 +96,8 @@ router.post('/:clubId/licences', async (req: Request, res: Response) => {
   try {
     const { clubId } = req.params;
     const { playerId, licenceNumber, category, expiresAt } = req.body;
-    const licenceId = uuidv4();
-
-    // TODO: Insert into licences
-    const newLicence = { id: licenceId, clubId, playerId, licenceNumber, category, expiresAt, status: 'pending', createdAt: new Date() };
-    res.status(201).json(newLicence);
+    const result = await Database.createLicense(clubId, playerId, licenceNumber, category, new Date(expiresAt));
+    res.status(201).json(result.rows[0]);
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }
@@ -120,8 +107,8 @@ router.post('/:clubId/licences', async (req: Request, res: Response) => {
 router.get('/:clubId/financials', async (req: Request, res: Response) => {
   try {
     const { clubId } = req.params;
-    // TODO: Query financial_transactions
-    res.json([]);
+    const result = await Database.getClubFinancials(clubId);
+    res.json(result.rows);
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }
@@ -132,11 +119,8 @@ router.post('/:clubId/transactions', async (req: Request, res: Response) => {
   try {
     const { clubId } = req.params;
     const { type, amount, description, dueDate } = req.body;
-    const transactionId = uuidv4();
-
-    // TODO: Insert into financial_transactions
-    const newTransaction = { id: transactionId, clubId, type, amount, description, dueDate, status: 'pending', createdAt: new Date() };
-    res.status(201).json(newTransaction);
+    const result = await Database.recordTransaction(clubId, type, amount, description, dueDate ? new Date(dueDate) : undefined);
+    res.status(201).json(result.rows[0]);
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }

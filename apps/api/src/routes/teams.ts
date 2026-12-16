@@ -3,6 +3,7 @@
  */
 import express, { Router, Request, Response } from 'express';
 import { v4 as uuidv4 } from 'uuid';
+import { Database } from '@benchrs/data/db/database';
 
 const router = Router();
 
@@ -10,14 +11,13 @@ const router = Router();
 router.get('/:teamId', async (req: Request, res: Response) => {
   try {
     const { teamId } = req.params;
-    // TODO: Query database
-    const mockTeam = {
-      id: teamId,
-      name: 'Sample Team',
-      accountType: 'team',
-      createdAt: new Date(),
-    };
-    res.json(mockTeam);
+    const result = await Database.getTeam(teamId);
+    
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Team not found' });
+    }
+
+    res.json(result.rows[0]);
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }
@@ -27,11 +27,8 @@ router.get('/:teamId', async (req: Request, res: Response) => {
 router.post('/', async (req: Request, res: Response) => {
   try {
     const { name, clubId, colorPrimary, colorSecondary } = req.body;
-    const teamId = uuidv4();
-
-    // TODO: Insert into teams table
-    const newTeam = { id: teamId, clubId, name, colorPrimary, colorSecondary, accountType: 'team', createdAt: new Date() };
-    res.status(201).json(newTeam);
+    const result = await Database.createTeam(name, clubId, colorPrimary, colorSecondary);
+    res.status(201).json(result.rows[0]);
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }
@@ -41,8 +38,8 @@ router.post('/', async (req: Request, res: Response) => {
 router.get('/:teamId/members', async (req: Request, res: Response) => {
   try {
     const { teamId } = req.params;
-    // TODO: Query team_members
-    res.json([]);
+    const result = await Database.getTeamMembers(teamId);
+    res.json(result.rows);
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }
@@ -53,11 +50,8 @@ router.post('/:teamId/members', async (req: Request, res: Response) => {
   try {
     const { teamId } = req.params;
     const { userId, role, shirtNumber, position } = req.body;
-    const memberId = uuidv4();
-
-    // TODO: Insert into team_members
-    const newMember = { id: memberId, teamId, userId, role, shirtNumber, position, joinedAt: new Date() };
-    res.status(201).json(newMember);
+    const result = await Database.addTeamMember(teamId, userId, role, shirtNumber, position);
+    res.status(201).json(result.rows[0]);
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }
@@ -67,8 +61,8 @@ router.post('/:teamId/members', async (req: Request, res: Response) => {
 router.get('/:teamId/events', async (req: Request, res: Response) => {
   try {
     const { teamId } = req.params;
-    // TODO: Query events by team_id
-    res.json([]);
+    const result = await Database.getTeamEvents(teamId);
+    res.json(result.rows);
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }
@@ -79,11 +73,8 @@ router.post('/:teamId/events', async (req: Request, res: Response) => {
   try {
     const { teamId } = req.params;
     const { type, title, eventDate, location, opponent } = req.body;
-    const eventId = uuidv4();
-
-    // TODO: Insert into events table
-    const newEvent = { id: eventId, teamId, type, title, eventDate, location, opponent, status: 'upcoming', createdAt: new Date() };
-    res.status(201).json(newEvent);
+    const result = await Database.createEvent(teamId, type, title, new Date(eventDate), location, opponent);
+    res.status(201).json(result.rows[0]);
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }
@@ -93,17 +84,26 @@ router.post('/:teamId/events', async (req: Request, res: Response) => {
 router.get('/:teamId/stats', async (req: Request, res: Response) => {
   try {
     const { teamId } = req.params;
-    // TODO: Calculate stats from events & match_stats
-    const mockStats = {
-      gamesPlayed: 10,
-      wins: 7,
-      losses: 2,
-      draws: 1,
-      goalsFor: 25,
-      goalsAgainst: 12,
-      winRate: 0.7,
+    const result = await Database.getTeamStats(teamId);
+    
+    const stats = result.rows[0] || {
+      games_played: 0,
+      wins: 0,
+      losses: 0,
+      draws: 0,
+      goals_for: 0,
+      cards: 0,
     };
-    res.json(mockStats);
+
+    res.json({
+      gamesPlayed: parseInt(stats.games_played) || 0,
+      wins: parseInt(stats.wins) || 0,
+      losses: parseInt(stats.losses) || 0,
+      draws: parseInt(stats.draws) || 0,
+      goalsFor: parseInt(stats.goals_for) || 0,
+      goalsAgainst: 0,
+      winRate: parseInt(stats.games_played) > 0 ? (parseInt(stats.wins) / parseInt(stats.games_played)).toFixed(2) : 0,
+    });
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }

@@ -3,6 +3,7 @@
  */
 import express, { Router, Request, Response } from 'express';
 import { v4 as uuidv4 } from 'uuid';
+import { Database } from '@benchrs/data/db/database';
 
 const router = Router();
 
@@ -10,16 +11,13 @@ const router = Router();
 router.get('/:eventId', async (req: Request, res: Response) => {
   try {
     const { eventId } = req.params;
-    // TODO: Query database
-    const mockEvent = {
-      id: eventId,
-      type: 'match',
-      title: 'Sample Event',
-      eventDate: new Date(),
-      status: 'upcoming',
-      createdAt: new Date(),
-    };
-    res.json(mockEvent);
+    const result = await Database.getEvent(eventId);
+    
+    if (result.rows.length === 0) {
+      return res.status(404).json({ error: 'Event not found' });
+    }
+
+    res.json(result.rows[0]);
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }
@@ -29,9 +27,8 @@ router.get('/:eventId', async (req: Request, res: Response) => {
 router.put('/:eventId', async (req: Request, res: Response) => {
   try {
     const { eventId } = req.params;
-    const data = req.body;
-    // TODO: Update events table
-    res.json({ id: eventId, ...data, updatedAt: new Date() });
+    const result = await Database.updateEvent(eventId, req.body);
+    res.json(result.rows[0]);
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }
@@ -41,7 +38,7 @@ router.put('/:eventId', async (req: Request, res: Response) => {
 router.delete('/:eventId', async (req: Request, res: Response) => {
   try {
     const { eventId } = req.params;
-    // TODO: Delete from events
+    await Database.deleteEvent(eventId);
     res.json({ id: eventId, deleted: true });
   } catch (error: any) {
     res.status(500).json({ error: error.message });
@@ -53,11 +50,8 @@ router.post('/:eventId/stats', async (req: Request, res: Response) => {
   try {
     const { eventId } = req.params;
     const { playerId, goals, assists, yellowCards, rating } = req.body;
-    const statId = uuidv4();
-
-    // TODO: Insert into match_stats
-    const newStat = { id: statId, eventId, playerId, goals, assists, yellowCards, rating, createdAt: new Date() };
-    res.status(201).json(newStat);
+    const result = await Database.recordMatchStats(eventId, playerId, goals, assists, yellowCards, rating);
+    res.status(201).json(result.rows[0]);
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }
@@ -68,11 +62,8 @@ router.post('/:eventId/availability', async (req: Request, res: Response) => {
   try {
     const { eventId } = req.params;
     const { userId, availability, absenceReason } = req.body;
-    const availId = uuidv4();
-
-    // TODO: Insert into match_availability
-    const newAvail = { id: availId, eventId, userId, availability, absenceReason, respondedAt: new Date() };
-    res.status(201).json(newAvail);
+    const result = await Database.setAvailability(eventId, userId, availability, absenceReason);
+    res.status(201).json(result.rows[0]);
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }
@@ -82,19 +73,19 @@ router.post('/:eventId/availability', async (req: Request, res: Response) => {
 router.get('/:eventId/availability', async (req: Request, res: Response) => {
   try {
     const { eventId } = req.params;
-    // TODO: Query match_availability
-    res.json([]);
+    const result = await Database.getEventAvailability(eventId);
+    res.json(result.rows);
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }
 });
 
-// POST /api/events/:eventId/stats
+// GET /api/events/:eventId/stats
 router.get('/:eventId/stats', async (req: Request, res: Response) => {
   try {
     const { eventId } = req.params;
-    // TODO: Query match_stats
-    res.json([]);
+    const result = await Database.getEventStats(eventId);
+    res.json(result.rows);
   } catch (error: any) {
     res.status(500).json({ error: error.message });
   }
