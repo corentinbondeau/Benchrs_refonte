@@ -1,0 +1,35 @@
+{
+  "name": "@benchrs/web-rn",
+  "version": "1.0.0",
+  "description": "Benchrs React Native Web app",
+  "main": "index.js",
+  "scripts": {
+    "start": "react-scripts start",
+    "build": "react-scripts build",
+    "test": "vitest",
+    "lint": "eslint src/",
+    "type-check": "tsc --noEmit",
+    "clean": "rm -rf build dist"
+  },
+  "dependencies": {
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0",
+    "react-native": "^0.72.0",
+    "react-native-web": "^0.19.0",
+    "zustand": "^4.4.1",
+    "@tanstack/react-query": "^5.0.0",
+    "axios": "^1.6.0",
+    "firebase": "^10.4.0",
+    "nativewind": "^2.0.0"
+  },
+  "devDependencies": {
+    "typescript": "^5.3.3",
+    "react-scripts": "5.0.1",
+    "@types/react": "^18.2.37",
+    "@types/react-dom": "^18.2.15",
+    "vitest": "^1.0.0",
+    "eslint": "^8.55.0",
+    "@typescript-eslint/eslint-plugin": "^6.13.0",
+    "@typescript-eslint/parser": "^6.13.0"
+  }
+}

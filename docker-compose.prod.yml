@@ -1,0 +1,81 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: benchrs-postgres-prod
+    environment:
+      POSTGRES_DB: benchrs
+      POSTGRES_USER: benchrs_user
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - postgres_backups:/backups
+      - ./supabase/migrations:/docker-entrypoint-initdb.d
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U benchrs_user"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: always
+    networks:
+      - benchrs
+
+  api:
+    build:
+      context: ./apps/api
+      dockerfile: Dockerfile
+      args:
+        NODE_ENV: production
+    container_name: benchrs-api-prod
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://benchrs_user:${DB_PASSWORD}@postgres:5432/benchrs
+      API_PORT: 3000
+      CORS_ORIGIN: "https://yourdomain.com,https://app.yourdomain.com"
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID}
+      FIREBASE_PRIVATE_KEY: ${FIREBASE_PRIVATE_KEY}
+      FIREBASE_CLIENT_EMAIL: ${FIREBASE_CLIENT_EMAIL}
+      CLAUDE_API_KEY: ${CLAUDE_API_KEY}
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      SENTRY_DSN: ${SENTRY_DSN}
+    volumes:
+      - api_logs:/var/log/benchrs
+    ports:
+      - "3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: always
+    networks:
+      - benchrs
+
+  nginx:
+    image: nginx:alpine
+    container_name: benchrs-nginx
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./certbot/conf:/etc/letsencrypt:ro
+      - ./certbot/www:/var/www/certbot:ro
+      - ./apps/web-rn/dist:/usr/share/nginx/html/web:ro
+      - nginx_logs:/var/log/nginx
+    depends_on:
+      - api
+    restart: always
+    networks:
+      - benchrs
+
+volumes:
+  postgres_data:
+  postgres_backups:
+  api_logs:
+  nginx_logs:
+
+networks:
+  benchrs:
+    driver: bridge

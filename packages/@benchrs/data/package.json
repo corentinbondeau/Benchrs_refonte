@@ -1,0 +1,28 @@
+{
+  "name": "@benchrs/data",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Data layer - Database adapters, API client, React Query",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest",
+    "lint": "eslint src/",
+    "type-check": "tsc --noEmit",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "axios": "^1.6.0",
+    "@tanstack/react-query": "^5.0.0",
+    "realm": "^12.1.0",
+    "@benchrs/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "^5.3.3",
+    "vitest": "^1.0.0",
+    "eslint": "^8.55.0",
+    "@typescript-eslint/eslint-plugin": "^6.13.0",
+    "@typescript-eslint/parser": "^6.13.0"
+  }
+}

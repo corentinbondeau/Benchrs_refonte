@@ -1,0 +1,73 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: benchrs-postgres
+    environment:
+      POSTGRES_DB: benchrs
+      POSTGRES_USER: benchrs_user
+      POSTGRES_PASSWORD: dev_password_local
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./supabase/migrations:/docker-entrypoint-initdb.d
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U benchrs_user"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    networks:
+      - benchrs
+
+  redis:
+    image: redis:7-alpine
+    container_name: benchrs-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    restart: unless-stopped
+    networks:
+      - benchrs
+
+  api:
+    build:
+      context: ./apps/api
+      dockerfile: Dockerfile.dev
+    container_name: benchrs-api
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgresql://benchrs_user:dev_password_local@postgres:5432/benchrs
+      REDIS_URL: redis://redis:6379
+      API_PORT: 3000
+      CORS_ORIGIN: "http://localhost:*,http://127.0.0.1:*"
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-demo_project}
+      FIREBASE_PRIVATE_KEY: ${FIREBASE_PRIVATE_KEY:-}
+      FIREBASE_CLIENT_EMAIL: ${FIREBASE_CLIENT_EMAIL:-}
+      CLAUDE_API_KEY: ${CLAUDE_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    volumes:
+      - ./apps/api/src:/app/src
+      - /app/node_modules
+    ports:
+      - "3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    restart: unless-stopped
+    networks:
+      - benchrs
+
+volumes:
+  postgres_data:
+  redis_data:
+
+networks:
+  benchrs:
+    driver: bridge
